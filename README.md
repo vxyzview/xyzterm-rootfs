@@ -1,55 +1,117 @@
-# xyzterm Debian rootfs
+<div align="center">
 
-An **arm64 Debian rootfs for proot**, made for
-[xyzterm](https://github.com/vxyzview/xyzterm) the same way
-[proot-distro](https://github.com/termux/proot-distro) makes its Debian image:
-a real Debian system (debootstrap inside the official Debian image), plus the
-proot/Android adjustments, packed as a tarball.
+# xyzterm rootfs
 
-## How it stays on the latest Debian
+**A real Debian arm64 rootfs for [xyzterm](https://github.com/vxyzview/xyzterm) - proot-powered, no root needed.**
 
-`.github/workflows/rootfs.yml` runs daily. It reads
-`https://deb.debian.org/debian/dists/stable/Release`, takes the current stable
-version, and only builds when no release for that version exists yet. So:
+[![Debian stable](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvxyzview%2Fxyzterm-rootfs%2Fmain%2Fdebian.json&style=for-the-badge&labelColor=1A1816)](https://deb.debian.org/debian/dists/stable/Release)
+[![arm64](https://img.shields.io/badge/arch-arm64-A81D33?style=for-the-badge&labelColor=1A1816)](#)
+[![proot](https://img.shields.io/badge/proot-ready-D4AB88?style=for-the-badge&labelColor=1A1816)](https://github.com/termux/proot)
+[![Latest release](https://img.shields.io/github/v/release/vxyzview/xyzterm-rootfs?style=for-the-badge&labelColor=1A1816&color=9CCFD8)](https://github.com/vxyzview/xyzterm-rootfs/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/vxyzview/xyzterm-rootfs/rootfs.yml?style=for-the-badge&labelColor=1A1816)](https://github.com/vxyzview/xyzterm-rootfs/actions/workflows/rootfs.yml)
 
-- Debian stable today: **trixie (13)** → release `debian-13`
-- When Debian publishes the next stable → a new `debian-NN` release appears
-  automatically on the next scheduled run.
+<sub>A Debian userspace in your pocket. No bootloader, no warranty voided.</sub>
+
+</div>
+
+---
+
+## What is this?
+
+A **ready-to-run Debian arm64 rootfs** packaged for
+[proot](https://github.com/termux/proot): the same idea as
+[proot-distro](https://github.com/termux/proot-distro)'s Debian image, built for
+[xyzterm](https://github.com/vxyzview/xyzterm).
+
+It is a genuine Debian system (debootstrap base from the official Debian image),
+not a hand-assembled tree - with the proot/Android adjustments applied
+(resolver, hosts, bash login shell, profile hooks) and packed as a single
+`tar.xz`.
 
 ## Releases
 
-Each release tag is `debian-<major version>` and carries:
+Every Debian stable version gets its own release, tagged `debian-<major>`:
 
-```
-xyzterm-debian-<version>-arm64.tar.xz
-xyzterm-debian-<version>-arm64.tar.xz.sha256
-```
+| Tag | Debian | Files |
+| --- | --- | --- |
+| `debian-13` | trixie (13.x) | `xyzterm-debian-13-arm64.tar.xz` + `.sha256` |
 
-Download the latest:
+The release is rebuilt automatically whenever Debian publishes a new stable
+release - see [How it stays on the latest Debian](#how-it-stays-on-the-latest-debian).
 
-```sh
-curl -LO "$(curl -fsSL https://api.github.com/repos/vxyzview/xyzterm-rootfs/releases/latest \
-  | grep -o 'https://[^"]*arm64.tar.xz')"
-sha256sum -c <(curl -fsSL https://github.com/vxyzview/xyzterm-rootfs/releases/latest/download/xyzterm-debian-$( \
-  curl -fsSL https://deb.debian.org/debian/dists/stable/Release | sed -n 's/^Version: //p' | cut -d. -f1)-arm64.tar.xz.sha256)
-```
-
-## Using it with proot / xyzterm
+## Quick start
 
 ```sh
+# 1. download the latest rootfs
+gh release download --repo vxyzview/xyzterm-rootfs --pattern '*.tar.xz*' --dir .
+
+# 2. verify it
+sha256sum -c xyzterm-debian-*-arm64.tar.xz.sha256
+
+# 3. unpack it
 mkdir -p ~/debian
-tar -xpf xyzterm-debian-13-arm64.tar.xz -C ~/debian
-# bind /dev, /proc, /sys and run proot over ~/debian
+tar -xpf xyzterm-debian-*-arm64.tar.xz -C ~/debian
+
+# 4. enter it with proot (bind the usual Android filesystems)
+proot --link2symlink -0 -r ~/debian \
+  -b /dev -b /proc -b /sys -b /sdcard \
+  -w /root /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TERM=xterm-256color \
+  /usr/bin/bash -l
 ```
 
-The rootfs includes the shell packages xyzterm bundles in its Alpine image
-(bash, git, curl, nodejs/npm, python3, ffmpeg, ripgrep, nano, starship, ...) so
-it works as a ready-to-use shell environment.
+Inside xyzterm the app manages the proot invocation for you - this rootfs just
+drops into the same asset slot the bundled Alpine rootfs uses.
 
-## Building locally
+## What's inside
 
-The GitHub workflow builds natively on an arm64 runner. Locally (also arm64
-here) the same steps are:
+Beyond a minimal Debian, the image ships the shell toolkit xyzterm bundles in
+its Alpine rootfs, plus the AI coding agents:
+
+| Group | Packages |
+| --- | --- |
+| Shell & tools | `bash` `coreutils` `findutils` `grep` `sed` `gawk` `diffutils` `tar` `gzip` `bzip2` `xz-utils` `zstd` `less` `nano` `patch` `procps` `util-linux` |
+| Dev | `git` `gh` `nodejs` (v24 LTS) `npm` `python3` `python3-pip` `uv` `golang` `rustc` `cargo` |
+| Search & media | `ripgrep` `fd` `ffmpeg` `imagemagick` |
+| Remote | `openssh-client` `ca-certificates` |
+| Prompt | `starship`, wired into bash via `/etc/profile.d/termux.sh` |
+| AI agents | `claude` ([Claude Code](https://github.com/anthropics/claude-code)) · `pi` ([pi coding agent](https://github.com/badlogic/pi-mono)) · `opencode` ([opencode](https://opencode.ai)) |
+
+The default login shell is **bash + starship**.
+
+## How it stays on the latest Debian
+
+The workflow runs daily and follows Debian's own `stable` pointer:
+
+```
+deb.debian.org/dists/stable/Release
+        │  read Version + Codename
+        ▼
+  release debian-<major> already exists?
+        │ yes                     │ no
+        ▼                         ▼
+      skip              ubuntu-24.04-arm runner
+                                  │
+                                  ▼
+                 docker build  (debian:stable + docker-debian.sh)
+                                  │
+                                  ▼
+                  docker export → build-rootfs.sh
+                                  │
+                                  ▼
+        xyzterm-debian-<version>-arm64.tar.xz (+ .sha256)
+                                  │
+                                  ▼
+                    GitHub Release  debian-<major>
+```
+
+So when Debian ships the next stable (say 14), the next scheduled run publishes
+`debian-14` on its own - no code change needed. A manual run with the
+**force** input rebuilds the current version and re-uploads its assets.
+
+## Build it yourself
+
+Requires Docker and an arm64 host (the runner is `ubuntu-24.04-arm`; on x86 use
+qemu binfmt, it will be slow).
 
 ```sh
 docker build --platform linux/arm64 -t debian-rootfs:trixie .
@@ -59,12 +121,30 @@ docker rm debian-export
 ./build-rootfs.sh debian-base.tar.gz xyzterm-debian-13-arm64.tar.xz
 ```
 
-- `docker-debian.sh` - runs inside the Debian image: installs the shell
-  packages and the proot-distro-style Debian setup (locale, sudo, groups).
-- `build-rootfs.sh` - proot/Android adjustments (resolver, hosts, bash login
-  shell, profile hook) and compression.
+## Repo layout
+
+| Path | What |
+| --- | --- |
+| `Dockerfile` | Starts from the official `debian:stable` arm64 image |
+| `docker-debian.sh` | Runs inside it: installs packages, Node.js LTS, AI agents, proot-distro-style Debian setup |
+| `build-rootfs.sh` | proot/Android fixups on the exported tree, then `tar.xz` |
+| `.github/workflows/rootfs.yml` | Daily Debian-stable check, build on arm64 runner, release |
+
+## Notes
+
+- **proot only** - no namespaces, no root. Some kernel features (e.g. certain
+  mounts, `iptables`) are unavailable inside the container.
+- Verify the SHA-256 before unpacking - the `.sha256` file is published next to
+  each tarball.
+- The tarball contains Debian packages under their own licenses; `os-release`
+  identifies the Debian release inside.
 
 ## Credits
 
-Layout and Debian setup follow [termux/proot-distro](https://github.com/termux/proot-distro)'s
-Debian image. Built for [xyzterm](https://github.com/vxyzview/xyzterm).
+- [termux/proot-distro](https://github.com/termux/proot-distro) - the layout and Debian setup this follows
+- [termux/proot](https://github.com/termux/proot) - the userspace chroot magic
+- [Debian](https://www.debian.org) - the actual system
+
+<div align="center">
+<sub><b>Your shell is your business.</b></sub>
+</div>
