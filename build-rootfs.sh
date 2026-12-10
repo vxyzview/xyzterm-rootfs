@@ -143,9 +143,8 @@ cp "$outdir/$base_asset" "$outdir/$full_asset"
 # Concatenated zstd frames decode as one tar, so cat base + agents = full.
 cat "$outdir/$agents_asset" >>"$outdir/$full_asset"
 
-for f in "$outdir"/*.tar.zst; do
-    sha256sum "$f" >"$f.sha256"
-done
+# Bare file names, so `sha256sum -c` works wherever the asset is downloaded.
+(cd "$outdir" && for f in *.tar.zst; do sha256sum "$f" >"$f.sha256"; done)
 
 # Manifest for xyzterm's installer: what each asset is, without hardcoding.
 cat >"$outdir/xyzterm-debian-$version-arm64.json" <<EOF
