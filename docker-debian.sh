@@ -16,11 +16,13 @@ SHELL_PKGS="
     coreutils
     curl
     diffutils
+    fd-find
     ffmpeg
     findutils
     gawk
     git
     gh
+    golang
     grep
     gzip
     imagemagick
@@ -33,6 +35,8 @@ SHELL_PKGS="
     python3
     python3-pip
     ripgrep
+    rustc
+    cargo
     sed
     passwd
     starship
@@ -45,6 +49,13 @@ SHELL_PKGS="
 "
 
 apt-get install -y --no-install-recommends $SHELL_PKGS
+
+# uv is not packaged in Debian; use the official standalone installer.
+curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+ln -sf /usr/local/bin/uv /usr/local/bin/uvx 2>/dev/null || true
+
+# Debian calls fd 'fdfind'; give it its upstream name too.
+ln -sf /usr/bin/fdfind /usr/local/bin/fd
 
 # proot-distro's Debian setup: locale, sudo, sudoers, motd.
 apt-get install -y --no-install-recommends locales sudo

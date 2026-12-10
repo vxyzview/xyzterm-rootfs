@@ -35,6 +35,10 @@ cat >"$root/etc/profile.d/termux.sh" <<'EOF'
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Some Android kernels block the syscalls glibc uses for getpwnam over NSS.
 export LANG="${LANG:-C.UTF-8}"
+# Starship prompt on top of bash, like xyzterm's Alpine image.
+if command -v starship >/dev/null 2>&1; then
+    eval "$(starship init bash)"
+fi
 EOF
 
 # proot-distro marks its images with this file; keep the convention so tools
