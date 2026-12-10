@@ -101,8 +101,11 @@ jobs:
           if grep -v '^rootfs/' base.list full.list | grep -q .; then
             echo "entry outside rootfs/ in an archive"; exit 1
           fi
-          # full is exactly base followed by agents.
-          cat base.list agents.list | cmp -s - full.list || {
+          # full is exactly base followed by agents (entries are sorted per
+          # frame, so compare the merged lines as a set).
+          cat base.list agents.list | sort > merged.list
+          sort full.list > full.sorted
+          cmp -s merged.list full.sorted || {
             echo "full archive is not base + agents"; exit 1; }
           # The agent binaries really are in the full image.
           for f in usr/local/bin/claude usr/local/bin/pi usr/local/bin/opencode; do
