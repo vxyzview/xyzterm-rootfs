@@ -1,0 +1,92 @@
+name: Build Debian rootfs
+
+# Builds an arm64 Debian rootfs for xyzterm (proot, no root) and publishes it
+# on the GitHub release named after the Debian stable version, e.g. "debian-13".
+# A daily check rebuilds automatically when Debian publishes a new stable
+# release; the release always follows Debian stable (currently trixie / 13).
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: rootfs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: Resolve latest Debian stable
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.debian.outputs.version }}
+      codename: ${{ steps.debian.outputs.codename }}
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - name: Read deb.debian.org stable release
+        id: debian
+        run: |
+          release=$(curl -fsSL https://deb.debian.org/debian/dists/stable/Release)
+          version=$(printf '%s\n' "$release" | sed -n 's/^Version: //p' | cut -d. -f1)
+          codename=$(printf '%s\n' "$release" | sed -n 's/^Codename: //p')
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "codename=$codename" >>"$GITHUB_OUTPUT"
+          echo "Debian stable is $codename $version"
+
+      - name: Check whether this version is already released
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: debian-${{ steps.debian.outputs.version }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "build=false" >>"$GITHUB_OUTPUT"
+            echo "Release $TAG already exists, nothing to do."
+          else
+            echo "build=true" >>"$GITHUB_OUTPUT"
+            echo "Release $TAG is missing, building."
+          fi
+
+  build:
+    name: Build arm64 rootfs
+    needs: resolve
+    if: needs.resolve.outputs.build == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build Debian base image
+        run: |
+          docker build --platform linux/arm64 \
+            --build-arg DEBIAN_VERSION=${{ needs.resolve.outputs.codename }} \
+            -t debian-rootfs:${{ needs.resolve.outputs.codename }} .
+
+      - name: Export base image
+        run: |
+          docker create --platform linux/arm64 --name debian-export \
+            debian-rootfs:${{ needs.resolve.outputs.codename }}
+          docker export debian-export -o debian-base.tar
+          docker rm debian-export
+          gzip -n debian-base.tar
+
+      - name: Layer proot adjustments and compress
+        run: |
+          chmod +x build-rootfs.sh
+          ./build-rootfs.sh debian-base.tar.gz \
+            xyzterm-debian-${{ needs.resolve.outputs.version }}-arm64.tar.xz
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: debian-${{ needs.resolve.outputs.version }}
+          CODENAME: ${{ needs.resolve.outputs.codename }}
+        run: |
+          asset="xyzterm-debian-${{ needs.resolve.outputs.version }}-arm64.tar.xz"
+          sha256sum "$asset" >"$asset.sha256"
+          notes="Debian $CODENAME (${{ needs.resolve.outputs.version }}) arm64 rootfs for xyzterm, built from deb.debian.org stable."
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Debian $CODENAME (${{ needs.resolve.outputs.version }}) arm64 rootfs" --notes "$notes"
+          fi
+          gh release upload "$TAG" "$asset" "$asset.sha256" --clobber
