@@ -128,20 +128,20 @@ pack() {
         --owner=0 --group=0 --clamp-mtime -cf - rootfs \
         | zstd -19 -T0 --no-progress -o "$outdir/$1"
 }
-base="xyzterm-debian-$version-arm64-base.tar.zst"
-full="xyzterm-debian-$version-arm64-full.tar.zst"
-pack "$base"
+base_asset="xyzterm-debian-$version-arm64-base.tar.zst"
+full_asset="xyzterm-debian-$version-arm64-full.tar.zst"
+pack "$base_asset"
 
 # The AI agents live in npm globals on top of the same rootfs.
-agents="xyzterm-debian-$version-arm64-agents.tar.zst"
+agents_asset="xyzterm-debian-$version-arm64-agents.tar.zst"
 tar -C "$root" --numeric-owner --sort=name --mtime="@$SOURCE_DATE_EPOCH" \
     --owner=0 --group=0 --clamp-mtime -c \
     rootfs/usr/local/lib/node_modules rootfs/usr/local/bin/claude \
     rootfs/usr/local/bin/opencode rootfs/usr/local/bin/pi \
-    | zstd -19 -T0 --no-progress -o "$outdir/$agents"
-cp "$outdir/$base" "$outdir/$full"
+    | zstd -19 -T0 --no-progress -o "$outdir/$agents_asset"
+cp "$outdir/$base_asset" "$outdir/$full_asset"
 # Concatenated zstd frames decode as one tar, so cat base + agents = full.
-cat "$outdir/$agents" >>"$outdir/$full"
+cat "$outdir/$agents_asset" >>"$outdir/$full_asset"
 
 for f in "$outdir"/*.tar.zst; do
     sha256sum "$f" >"$f.sha256"
@@ -155,9 +155,9 @@ cat >"$outdir/xyzterm-debian-$version-arm64.json" <<EOF
   "version": "$version",
   "arch": "arm64",
   "assets": {
-    "base": "$base",
-    "agents": "$agents",
-    "full": "$full"
+    "base": "$base_asset",
+    "agents": "$agents_asset",
+    "full": "$full_asset"
   },
   "defaultShell": "/bin/bash",
   "rootDir": "rootfs",
