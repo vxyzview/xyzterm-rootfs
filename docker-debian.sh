@@ -69,6 +69,15 @@ groupadd -g 3004 aid_net_raw
 groupadd -g 1003 aid_graphics
 usermod -aG aid_inet,aid_net_raw,aid_graphics root
 
+# A normal user with sudo: agents and shells should not have to run as root.
+# proot fakes root anyway, so the ids just need to be consistent.
+useradd -m -s /bin/bash -G aid_inet,aid_net_raw,aid_graphics,staff,sudo xyzterm
+passwd -d xyzterm
+cat >/etc/sudoers.d/xyzterm <<'EOF'
+xyzterm ALL=(ALL) NOPASSWD: ALL
+EOF
+chmod 0440 /etc/sudoers.d/xyzterm /etc/sudoers.d/root
+
 cat >/etc/sudoers.d/root <<'EOF'
 root ALL=(ALL) ALL
 EOF
@@ -76,6 +85,12 @@ EOF
 cat >/etc/motd <<'EOF'
 Welcome to Debian on xyzterm!
 EOF
+
+# Sensible defaults for a shell used over proot: no CRLF surprises, quiet npm.
+git config --system core.autocrlf false
+git config --system init.defaultBranch main
+npm config set --global fund false
+npm config set --global update-notifier false
 
 # Node.js for the AI coding agents (claude code needs >= 22, Debian ships 20).
 # Official arm64 binary from nodejs.org, pinned to an LTS line.
