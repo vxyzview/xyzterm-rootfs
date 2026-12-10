@@ -97,10 +97,9 @@ base="xyzterm-debian-$version-arm64-base.tar.zst"
 full="xyzterm-debian-$version-arm64-full.tar.zst"
 pack "$base"
 
-# The full image is the base plus the AI agents, which live in npm globals.
-cp -a "$root" "$root.full"
+# The AI agents live in npm globals on top of the same rootfs.
 agents="xyzterm-debian-$version-arm64-agents.tar.zst"
-tar -C "$root.full" --numeric-owner --sort=name --mtime="@$SOURCE_DATE_EPOCH" \
+tar -C "$root" --numeric-owner --sort=name --mtime="@$SOURCE_DATE_EPOCH" \
     --owner=0 --group=0 --clamp-mtime -c \
     usr/local/lib/node_modules usr/local/bin/claude usr/local/bin/opencode usr/local/bin/pi \
     | zstd -19 -T0 --no-progress -o "$outdir/$agents"

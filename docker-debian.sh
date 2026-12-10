@@ -77,5 +77,32 @@ cat >/etc/motd <<'EOF'
 Welcome to Debian on xyzterm!
 EOF
 
+# Node.js for the AI coding agents (claude code needs >= 22, Debian ships 20).
+# Official arm64 binary from nodejs.org, pinned to an LTS line.
+NODE_VERSION=${NODE_VERSION:-v24.11.1}
+arch=$(dpkg --print-architecture)
+case "$arch" in
+    arm64) node_arch=arm64 ;;
+    *) echo "unsupported arch $arch" >&2; exit 1 ;;
+esac
+node_tar="node-$NODE_VERSION-linux-$node_arch"
+tmp=$(mktemp -d)
+curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/$node_tar.tar.xz" -o "$tmp/$node_tar.tar.xz"
+curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
+(cd "$tmp" && grep " $node_tar.tar.xz\$" SHASUMS256.txt | sed "s/ \+/  /" | sha256sum -c -)
+tar -xJf "$tmp/$node_tar.tar.xz" -C /usr/local --strip-components=1
+rm -rf "$tmp"
+
+# AI coding agents, installed globally like on any dev machine.
+# Claude Code and opencode ship prebuilt arm64 binaries as optional deps.
+npm install -g --no-fund --no-audit \
+    @anthropic-ai/claude-code \
+    @mariozechner/pi-coding-agent \
+    opencode-ai
+
+# git needs an identity before an agent can commit; default it for root.
+git config --system user.name "${GIT_USER_NAME:-xyzterm}"
+git config --system user.email "${GIT_USER_EMAIL:-xyzterm@localhost}"
+
 apt-get clean
 rm -rf /var/lib/apt/lists/*
