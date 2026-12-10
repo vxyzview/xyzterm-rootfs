@@ -24,17 +24,29 @@ A **ready-to-run Debian arm64 rootfs** packaged for
 [xyzterm](https://github.com/vxyzview/xyzterm).
 
 It is a genuine Debian system (debootstrap base from the official Debian image),
-not a hand-assembled tree - with the proot/Android adjustments applied
-(resolver, hosts, bash login shell, profile hooks) and packed as a single
-`tar.xz`.
+not a hand-assembled tree - trimmed, adjusted for proot/Android, and packed as
+zstd-compressed tarballs.
 
 ## Releases
 
 Every Debian stable version gets its own release, tagged `debian-<major>`:
 
-| Tag | Debian | Files |
+| Tag | Debian | Assets |
 | --- | --- | --- |
-| `debian-13` | trixie (13.x) | `xyzterm-debian-13-arm64.tar.xz` + `.sha256` |
+| `debian-13` | trixie (13.x) | `-base`, `-agents`, `-full` |
+
+Three variants per release, each with a `.sha256`:
+
+| Asset | Size | What |
+| --- | --- | --- |
+| `xyzterm-debian-13-arm64-base.tar.zst` | ~600 MB | The shell toolkit: bash + starship, git, curl, python3, node LTS, fd, ripgrep, ffmpeg, imagemagick, golang, rust, gh, uv |
+| `xyzterm-debian-13-arm64-agents.tar.zst` | ~190 MB | AI coding agents overlay: claude code, pi, opencode |
+| `xyzterm-debian-13-arm64-full.tar.zst` | ~780 MB | base + agents |
+
+`full` is literally `base` followed by `agents` (concatenated zstd frames decode
+as one tar), so the agents can be added to a base install later. Archives are
+reproducible - fixed mtime, owner and order (`SOURCE_DATE_EPOCH`) - so the
+published sha256 means something.
 
 The release is rebuilt automatically whenever Debian publishes a new stable
 release - see [How it stays on the latest Debian](#how-it-stays-on-the-latest-debian).
@@ -42,15 +54,15 @@ release - see [How it stays on the latest Debian](#how-it-stays-on-the-latest-de
 ## Quick start
 
 ```sh
-# 1. download the latest rootfs
-gh release download --repo vxyzview/xyzterm-rootfs --pattern '*.tar.xz*' --dir .
+# 1. download the latest full rootfs
+gh release download --repo vxyzview/xyzterm-rootfs --pattern '*-full.tar.zst*' --dir .
 
 # 2. verify it
-sha256sum -c xyzterm-debian-*-arm64.tar.xz.sha256
+sha256sum -c xyzterm-debian-*-arm64-full.tar.zst.sha256
 
-# 3. unpack it
+# 3. unpack it (GNU tar detects zstd; otherwise: zstd -d < file | tar -xp -C dir)
 mkdir -p ~/debian
-tar -xpf xyzterm-debian-*-arm64.tar.xz -C ~/debian
+tar -xpf xyzterm-debian-*-arm64-full.tar.zst -C ~/debian
 
 # 4. enter it with proot (bind the usual Android filesystems)
 proot --link2symlink -0 -r ~/debian \
@@ -59,8 +71,8 @@ proot --link2symlink -0 -r ~/debian \
   /usr/bin/bash -l
 ```
 
-Inside xyzterm the app manages the proot invocation for you - this rootfs just
-drops into the same asset slot the bundled Alpine rootfs uses.
+Inside xyzterm the app manages the proot invocation for you - this rootfs drops
+into the same asset slot the bundled Alpine rootfs uses.
 
 ## What's inside
 
@@ -74,9 +86,13 @@ its Alpine rootfs, plus the AI coding agents:
 | Search & media | `ripgrep` `fd` `ffmpeg` `imagemagick` |
 | Remote | `openssh-client` `ca-certificates` |
 | Prompt | `starship`, wired into bash via `/etc/profile.d/termux.sh` |
-| AI agents | `claude` ([Claude Code](https://github.com/anthropics/claude-code)) · `pi` ([pi coding agent](https://github.com/badlogic/pi-mono)) · `opencode` ([opencode](https://opencode.ai)) |
+| AI agents (agents/full) | `claude` ([Claude Code](https://github.com/anthropics/claude-code)) · `pi` ([pi coding agent](https://github.com/badlogic/pi-mono)) · `opencode` ([opencode](https://opencode.ai)) |
 
-The default login shell is **bash + starship**.
+The default login shell is **bash + starship**. The image is trimmed of docs,
+man pages, translations, package lists and caches, and comes configured for
+proot: `APT::Sandbox::User "root"`, a `/etc/hosts`, a resolver copied from the
+build host, a timezone that follows the app's `TZ`, and `TERM` defaulting to
+`xterm-256color`.
 
 ## How it stays on the latest Debian
 
@@ -98,7 +114,7 @@ deb.debian.org/dists/stable/Release
                   docker export → build-rootfs.sh
                                   │
                                   ▼
-        xyzterm-debian-<version>-arm64.tar.xz (+ .sha256)
+        base / agents / full .tar.zst (+ .sha256 each)
                                   │
                                   ▼
                     GitHub Release  debian-<major>
@@ -118,16 +134,17 @@ docker build --platform linux/arm64 -t debian-rootfs:trixie .
 docker create --name debian-export debian-rootfs:trixie
 docker export debian-export | gzip -n > debian-base.tar.gz
 docker rm debian-export
-./build-rootfs.sh debian-base.tar.gz xyzterm-debian-13-arm64.tar.xz
+./build-rootfs.sh debian-base.tar.gz dist 13
+ls dist/
 ```
 
 ## Repo layout
 
 | Path | What |
 | --- | --- |
-| `Dockerfile` | Starts from the official `debian:stable` arm64 image |
+| `Dockerfile` | Starts from the official `debian:stable` arm64 image, pinned by digest |
 | `docker-debian.sh` | Runs inside it: installs packages, Node.js LTS, AI agents, proot-distro-style Debian setup |
-| `build-rootfs.sh` | proot/Android fixups on the exported tree, then `tar.xz` |
+| `build-rootfs.sh` | Trims, applies proot/Android fixups, packs base/agents/full `tar.zst` |
 | `.github/workflows/rootfs.yml` | Daily Debian-stable check, build on arm64 runner, release |
 
 ## Notes
@@ -136,8 +153,8 @@ docker rm debian-export
   mounts, `iptables`) are unavailable inside the container.
 - Verify the SHA-256 before unpacking - the `.sha256` file is published next to
   each tarball.
-- The tarball contains Debian packages under their own licenses; `os-release`
-  identifies the Debian release inside.
+- The tarball contains Debian packages under their own licenses;
+  `/usr/lib/os-release` identifies the Debian release inside.
 
 ## Credits
 
