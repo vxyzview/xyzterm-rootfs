@@ -124,7 +124,7 @@ mkdir -p "$outdir"
 # Entries are anchored at a top dir, not ".": a bare "." entry is stored as
 # "./" and concatenated archives then nest ("archive/./archive/") on extract.
 pack() {
-    tar -C "$root" --numeric-owner --sort=name --mtime="@$SOURCE_DATE_EPOCH" \
+    tar -C "$work" --numeric-owner --sort=name --mtime="@$SOURCE_DATE_EPOCH" \
         --owner=0 --group=0 --clamp-mtime -cf - rootfs \
         | zstd -19 -T0 --no-progress -o "$outdir/$1"
 }
@@ -134,7 +134,7 @@ pack "$base_asset"
 
 # The AI agents live in npm globals on top of the same rootfs.
 agents_asset="xyzterm-debian-$version-arm64-agents.tar.zst"
-tar -C "$root" --numeric-owner --sort=name --mtime="@$SOURCE_DATE_EPOCH" \
+tar -C "$work" --numeric-owner --sort=name --mtime="@$SOURCE_DATE_EPOCH" \
     --owner=0 --group=0 --clamp-mtime -c \
     rootfs/usr/local/lib/node_modules rootfs/usr/local/bin/claude \
     rootfs/usr/local/bin/opencode rootfs/usr/local/bin/pi \
