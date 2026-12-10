@@ -76,11 +76,12 @@ passwd -d xyzterm
 cat >/etc/sudoers.d/xyzterm <<'EOF'
 xyzterm ALL=(ALL) NOPASSWD: ALL
 EOF
-chmod 0440 /etc/sudoers.d/xyzterm /etc/sudoers.d/root
+chmod 0440 /etc/sudoers.d/xyzterm
 
 cat >/etc/sudoers.d/root <<'EOF'
 root ALL=(ALL) ALL
 EOF
+chmod 0440 /etc/sudoers.d/root
 
 cat >/etc/motd <<'EOF'
 Welcome to Debian on xyzterm!
