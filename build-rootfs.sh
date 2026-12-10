@@ -19,9 +19,9 @@ version=${3:?usage: build-rootfs.sh <input.tar> <output-dir> <version>}
 # and inputs always produce the same sha256.
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(date -u -d "2026-01-01" +%s)}
 
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-root=$tmp/rootfs
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+root=$work/rootfs
 mkdir -p "$root"
 
 tar -xpf "$src" -C "$root"
