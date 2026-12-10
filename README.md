@@ -155,6 +155,8 @@ ls dist/
   each tarball.
 - The tarball contains Debian packages under their own licenses;
   `/usr/lib/os-release` identifies the Debian release inside.
+- The scripts here are MIT (see `LICENSE`); bundled third-party components are
+  listed in `NOTICE`.
 
 ## Credits
 

@@ -19,8 +19,10 @@ version=${3:?usage: build-rootfs.sh <input.tar> <output-dir> <version>}
 # and inputs always produce the same sha256.
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(date -u -d "2026-01-01" +%s)}
 
-root=$(mktemp -d)
-trap 'rm -rf "$root"' EXIT
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+root=$tmp/rootfs
+mkdir -p "$root"
 
 tar -xpf "$src" -C "$root"
 
@@ -119,9 +121,11 @@ printf 'xyzterm-debian-arm64\n' >"$root/etc/proot-distro-image"
 # --- pack -------------------------------------------------------------------
 # zstd decompresses much faster than xz on a phone; -19 keeps the size close.
 mkdir -p "$outdir"
+# Entries are anchored at a top dir, not ".": a bare "." entry is stored as
+# "./" and concatenated archives then nest ("archive/./archive/") on extract.
 pack() {
     tar -C "$root" --numeric-owner --sort=name --mtime="@$SOURCE_DATE_EPOCH" \
-        --owner=0 --group=0 --clamp-mtime -cf - . \
+        --owner=0 --group=0 --clamp-mtime -cf - rootfs \
         | zstd -19 -T0 --no-progress -o "$outdir/$1"
 }
 base="xyzterm-debian-$version-arm64-base.tar.zst"
@@ -132,7 +136,8 @@ pack "$base"
 agents="xyzterm-debian-$version-arm64-agents.tar.zst"
 tar -C "$root" --numeric-owner --sort=name --mtime="@$SOURCE_DATE_EPOCH" \
     --owner=0 --group=0 --clamp-mtime -c \
-    usr/local/lib/node_modules usr/local/bin/claude usr/local/bin/opencode usr/local/bin/pi \
+    rootfs/usr/local/lib/node_modules rootfs/usr/local/bin/claude \
+    rootfs/usr/local/bin/opencode rootfs/usr/local/bin/pi \
     | zstd -19 -T0 --no-progress -o "$outdir/$agents"
 cp "$outdir/$base" "$outdir/$full"
 # Concatenated zstd frames decode as one tar, so cat base + agents = full.
@@ -155,6 +160,7 @@ cat >"$outdir/xyzterm-debian-$version-arm64.json" <<EOF
     "full": "$full"
   },
   "defaultShell": "/bin/bash",
-  "notes": "full = base + agents (concatenated zstd frames); extract with tar -xpf"
+  "rootDir": "rootfs",
+  "notes": "full = base + agents (concatenated zstd frames); extract with tar -xpf, the tree lands in ./rootfs"
 }
 EOF

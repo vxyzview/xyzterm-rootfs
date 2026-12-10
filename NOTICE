@@ -1,0 +1,22 @@
+xyzterm-rootfs
+
+The scripts in this repository (build-rootfs.sh, docker-debian.sh, the
+Dockerfile and the GitHub workflow) are licensed under the MIT License, see
+LICENSE.
+
+The published rootfs tarballs are a redistribution of third-party software,
+each under its own license:
+
+  Debian (trixie) packages  - individual Debian copyright files, see
+                              /usr/share/doc/<package>/copyright inside the
+                              tarball; most are GPL, LGPL, BSD or MIT.
+  Node.js (v24 LTS)         - MIT, https://github.com/nodejs/node/blob/main/LICENSE
+  Claude Code               - Anthropic Commercial Terms of Service,
+                              https://www.anthropic.com/legal/commercial-terms
+  pi coding agent           - MIT, https://github.com/badlogic/pi-mono
+  opencode                  - MIT, https://github.com/sst/opencode
+  uv                        - Apache-2.0 / MIT, https://github.com/astral-sh/uv
+  starship                  - ISC, https://github.com/starship/starship
+
+Debian is a trademark of Software in the Public Interest, Inc. This is an
+unofficial build and is not endorsed by the Debian project.
