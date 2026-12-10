@@ -87,11 +87,9 @@ cat >/etc/motd <<'EOF'
 Welcome to Debian on xyzterm!
 EOF
 
-# Sensible defaults for a shell used over proot: no CRLF surprises, quiet npm.
+# Sensible defaults for a shell used over proot: no CRLF surprises.
 git config --system core.autocrlf false
 git config --system init.defaultBranch main
-npm config set --global fund false
-npm config set --global update-notifier false
 
 # Node.js for the AI coding agents (claude code needs >= 22, Debian ships 20).
 # Official arm64 binary from nodejs.org, pinned to an LTS line.
@@ -111,6 +109,7 @@ rm -rf "$tmp"
 
 # AI coding agents, installed globally like on any dev machine.
 # Claude Code and opencode ship prebuilt arm64 binaries as optional deps.
+npm config set --global fund false update-notifier false
 npm install -g --no-fund --no-audit \
     @anthropic-ai/claude-code \
     @mariozechner/pi-coding-agent \
