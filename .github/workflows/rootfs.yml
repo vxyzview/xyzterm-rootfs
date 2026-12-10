@@ -101,10 +101,10 @@ jobs:
           if grep -v '^rootfs/' base.list full.list | grep -q .; then
             echo "entry outside rootfs/ in an archive"; exit 1
           fi
-          # full is exactly base followed by agents (entries are sorted per
-          # frame, so compare the merged lines as a set).
-          cat base.list agents.list | sort > merged.list
-          sort full.list > full.sorted
+          # full is exactly base followed by agents. Compare unique entries
+          # (directories repeat between frames) as sorted sets.
+          cat base.list agents.list | sort -u > merged.list
+          sort -u full.list > full.sorted
           cmp -s merged.list full.sorted || {
             echo "full archive is not base + agents"; exit 1; }
           # The agent binaries really are in the full image.
