@@ -87,6 +87,32 @@ jobs:
           chmod +x build-rootfs.sh
           ./build-rootfs.sh debian-base.tar.gz dist ${{ needs.resolve.outputs.version }}
 
+      - name: Verify assets
+        run: |
+          cd dist
+          for f in *.sha256; do sha256sum -c "$f"; done
+          base=$(ls *-base.tar.zst)
+          agents=$(ls *-agents.tar.zst)
+          full=$(ls *-full.tar.zst)
+          tar -tf "$base" > base.list
+          tar -tf "$agents" > agents.list
+          tar -tf "$full" > full.list
+          # Every entry lives under rootfs/, nothing escaped the staging dir.
+          if grep -v '^rootfs/' base.list full.list | grep -q .; then
+            echo "entry outside rootfs/ in an archive"; exit 1
+          fi
+          # full is exactly base followed by agents.
+          cat base.list agents.list | cmp -s - full.list || {
+            echo "full archive is not base + agents"; exit 1; }
+          # The agent binaries really are in the full image.
+          for f in usr/local/bin/claude usr/local/bin/pi usr/local/bin/opencode; do
+            grep -qx "rootfs/$f" full.list || { echo "missing $f"; exit 1; }
+          done
+          grep -qx 'rootfs/etc/apt/apt.conf.d/99proot' full.list
+          grep -qx 'rootfs/etc/proot-distro-image' full.list
+          python3 -m json.tool *.json > /dev/null
+          echo "assets verified"
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
