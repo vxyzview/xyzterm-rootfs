@@ -76,10 +76,10 @@ case "$arch" in
 esac
 node_tar="node-$NODE_VERSION-linux-$node_arch"
 tmp=$(mktemp -d)
-curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/$node_tar.tar.xz" -o "$tmp/node.tar.xz"
+curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/$node_tar.tar.xz" -o "$tmp/$node_tar.tar.xz"
 curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
 (cd "$tmp" && grep " $node_tar.tar.xz\$" SHASUMS256.txt | sed 's/ \+/  /' | sha256sum -c -)
-tar -xJf "$tmp/node.tar.xz" -C /usr/local --strip-components=1
+tar -xJf "$tmp/$node_tar.tar.xz" -C /usr/local --strip-components=1
 rm -rf "$tmp"
 
 # AI coding agents, installed globally like on any dev machine.
