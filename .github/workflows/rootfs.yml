@@ -89,7 +89,11 @@ jobs:
 
       - name: Verify assets
         run: |
-          cd dist
+          # Work in a scratch dir: anything left in dist/ is published.
+          work="$RUNNER_TEMP/verify"
+          rm -rf "$work" && mkdir -p "$work"
+          cp dist/* "$work"/
+          cd "$work"
           for f in *.sha256; do sha256sum -c "$f"; done
           base=$(ls *-base.tar.zst)
           agents=$(ls *-agents.tar.zst)
@@ -126,7 +130,7 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "Debian $CODENAME (${{ needs.resolve.outputs.version }}) arm64 rootfs" --notes "$notes"
           fi
-          gh release upload "$TAG" dist/* --clobber
+          gh release upload "$TAG" dist/*.tar.zst dist/*.sha256 dist/*.json --clobber
           printf "{\n  \"schemaVersion\": 1,\n  \"label\": \"Debian stable\",\n  \"message\": \"$CODENAME ${{ needs.resolve.outputs.version }}\",\n  \"color\": \"A81D33\"\n}\n" > debian.json
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
