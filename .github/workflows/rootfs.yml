@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild and re-upload even if this Debian version is already released'
+        type: boolean
+        default: false
 
 concurrency:
   group: rootfs-${{ github.ref }}
@@ -18,10 +23,14 @@ jobs:
   resolve:
     name: Resolve latest Debian stable
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
     outputs:
       version: ${{ steps.debian.outputs.version }}
       codename: ${{ steps.debian.outputs.codename }}
       build: ${{ steps.check.outputs.build }}
+      force: ${{ steps.check.outputs.force }}
     steps:
       - name: Read deb.debian.org stable release
         id: debian
@@ -39,12 +48,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: debian-${{ steps.debian.outputs.version }}
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          force=${{ inputs.force || 'false' }}
+          echo "force=$force" >>"$GITHUB_OUTPUT"
+          if [ "$force" != true ] && gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "build=false" >>"$GITHUB_OUTPUT"
             echo "Release $TAG already exists, nothing to do."
           else
             echo "build=true" >>"$GITHUB_OUTPUT"
-            echo "Release $TAG is missing, building."
+            echo "Release $TAG is missing (or force is set), building."
           fi
 
   build:
@@ -90,3 +101,11 @@ jobs:
             gh release create "$TAG" --title "Debian $CODENAME (${{ needs.resolve.outputs.version }}) arm64 rootfs" --notes "$notes"
           fi
           gh release upload "$TAG" "$asset" "$asset.sha256" --clobber
+
+      - name: Delete this run
+        # Scheduled runs rebuild only when Debian publishes a new stable; a
+        # manual run is kept so its log stays for inspection.
+        if: needs.resolve.outputs.force != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run delete "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --yes
