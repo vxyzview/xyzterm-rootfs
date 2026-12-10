@@ -1,4 +1,2 @@
 debian-base.tar*
-*.tar.xz
-*.tar.gz
-*.sha256
+dist/

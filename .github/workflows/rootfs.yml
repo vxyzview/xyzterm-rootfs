@@ -85,8 +85,7 @@ jobs:
       - name: Layer proot adjustments and compress
         run: |
           chmod +x build-rootfs.sh
-          ./build-rootfs.sh debian-base.tar.gz \
-            xyzterm-debian-${{ needs.resolve.outputs.version }}-arm64.tar.xz
+          ./build-rootfs.sh debian-base.tar.gz dist ${{ needs.resolve.outputs.version }}
 
       - name: Publish release
         env:
@@ -94,13 +93,17 @@ jobs:
           TAG: debian-${{ needs.resolve.outputs.version }}
           CODENAME: ${{ needs.resolve.outputs.codename }}
         run: |
-          asset="xyzterm-debian-${{ needs.resolve.outputs.version }}-arm64.tar.xz"
-          sha256sum "$asset" >"$asset.sha256"
-          notes="Debian $CODENAME (${{ needs.resolve.outputs.version }}) arm64 rootfs for xyzterm, built from deb.debian.org stable."
+          notes="Debian $CODENAME (${{ needs.resolve.outputs.version }}) arm64 rootfs for xyzterm, built from deb.debian.org stable. base: shell toolkit; agents: AI coding agents (claude code, pi, opencode); full: base + agents."
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "Debian $CODENAME (${{ needs.resolve.outputs.version }}) arm64 rootfs" --notes "$notes"
           fi
-          gh release upload "$TAG" "$asset" "$asset.sha256" --clobber
+          gh release upload "$TAG" dist/* --clobber
+          printf "{\n  \"schemaVersion\": 1,\n  \"label\": \"Debian stable\",\n  \"message\": \"$CODENAME ${{ needs.resolve.outputs.version }}\",\n  \"color\": \"A81D33\"\n}\n" > debian.json
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add debian.json
+          git diff --cached --quiet || git commit -m "Update Debian stable badge to $CODENAME ${{ needs.resolve.outputs.version }}"
+          git push || true
 
       - name: Delete this run
         # Scheduled runs rebuild only when Debian publishes a new stable; a
